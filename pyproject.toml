@@ -1,0 +1,55 @@
+[project]
+name = "atom-fastapi-backend"
+description = "Atom FastAPI Architecture - 企业级后端架构解决方案"
+dynamic = ['version']
+readme = "README.md"
+authors = [
+    { name = "WhiteVenus", email = "j1908386454@gmail.com" },
+]
+license = { text = "MIT" }
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.29.0",
+    "python-multipart>=0.0.9",
+    "cappa>=0.20.0",
+    "rich>=13.0.0",
+    "loguru>=0.7.3",
+    "redis>=7.1.0",
+    "opentelemetry-sdk>=1.39.1",
+    "starlette-context>=0.4.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+    "pytest-sugar>=1.1.1",
+]
+lint = [
+    "prek>=0.3.0",
+]
+
+[project.scripts]
+atom = "backend.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend"]
+
+[tool.hatch.version]
+path = "backend/__init__.py"
+
+[tool.uv]
+python-downloads = "manual"
+default-groups = ["dev", "lint"]
+
+[[tool.uv.index]]
+name = "aliyun"
+url = "https://mirrors.aliyun.com/pypi/simple"

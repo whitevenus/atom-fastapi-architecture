@@ -1,0 +1,131 @@
+"""ORM 基类"""
+from datetime import datetime
+from typing import Annotated
+
+from backend.common.enums import DataBaseType, PrimaryKeyType
+from backend.core.conf import settings
+from sqlalchemy import BigInteger, DateTime, Text, TypeDecorator, func
+from sqlalchemy.dialects.mysql import LONGTEXT
+from sqlalchemy.ext.asyncio import AsyncAttrs
+from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, declared_attr, mapped_column
+
+from backend.utils.timezone import TimeZone as TimeZoneUtils
+from backend.utils.snowflake import Snowflake
+
+snowflake = Snowflake()
+timezone_utils = TimeZoneUtils()
+
+
+# 通用 Mapped 类型主键, 需手动添加，参考以下使用方式
+# MappedBase -> id: Mapped[id_key]
+# DataClassBase && Base -> id: Mapped[id_key] = mapped_column(init=False)
+id_key = Annotated[
+    int,
+    mapped_column(
+        BigInteger,
+        primary_key=True,
+        unique=True,
+        index=True,
+        autoincrement=True,
+        sort_order=-999,
+        comment='主键 ID',
+    )
+    if PrimaryKeyType.autoincrement == settings.DATABASE_PK_MODE
+    # 雪花算法 Mapped 类型主键
+    else mapped_column(
+        BigInteger,
+        primary_key=True,
+        unique=True,
+        index=True,
+        default=snowflake.generate,
+        sort_order=-999,
+        comment='雪花算法主键 ID',
+    ),
+]
+
+
+class UniversalText(TypeDecorator[str]):
+    """PostgreSQL、MySQL 兼容性（长）文本类型"""
+
+    impl = LONGTEXT if DataBaseType.mysql == settings.DATABASE_TYPE else Text
+    cache_ok = True
+
+    def process_bind_param(self, value: str | None, dialect) -> str | None:
+        return value
+
+    def process_result_value(self, value: str | None, dialect) -> str | None:
+        return value
+
+
+class TimeZone(TypeDecorator[datetime]):
+    """PostgreSQL、MySQL 兼容性时区感知类型"""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    @property
+    def python_type(self) -> type[datetime]:
+        return datetime
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:
+        if value is not None and value.utcoffset() != timezone_utils.now().utcoffset():
+            # TODO 处理夏令时偏移
+            value = timezone_utils.from_datetime(value)
+        return value
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=timezone_utils.tz_info)
+        return value
+
+
+# Mixin: 一种面向对象编程概念, 使结构变得更加清晰, `Wiki <https://en.wikipedia.org/wiki/Mixin/>`__
+class UserMixin(MappedAsDataclass):
+    """用户 Mixin 数据类"""
+
+    created_by: Mapped[int] = mapped_column(sort_order=998, comment='创建者')
+    updated_by: Mapped[int | None] = mapped_column(init=False, default=None, sort_order=998, comment='修改者')
+
+
+class DateTimeMixin(MappedAsDataclass):
+    """日期时间 Mixin 数据类"""
+
+    created_time: Mapped[datetime] = mapped_column(
+        TimeZone,
+        init=False,
+        default_factory=timezone_utils.now,
+        sort_order=999,
+        comment='创建时间',
+    )
+    updated_time: Mapped[datetime | None] = mapped_column(
+        TimeZone,
+        init=False,
+        onupdate=timezone_utils.now,
+        sort_order=999,
+        comment='更新时间',
+    )
+
+class MappedBase(AsyncAttrs, DeclarativeBase):
+    """声明式基类"""
+
+    @declared_attr.directive
+    def __tablename__(self) -> str:
+        return self.__name__.lower()
+
+    @declared_attr.directive
+    def __table_args__(self) -> dict:
+        return {"comment": self.__doc__ or ""}
+
+
+class Base(MappedBase):
+    """带创建/更新时间的基类"""
+
+    __abstract__ = True
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, comment="主键")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), comment="创建时间"
+    )
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), onupdate=func.now(), comment="更新时间"
+    )
