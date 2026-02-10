@@ -43,7 +43,7 @@ class SnowflakeConfig:
     CLOCK_BACKWARD_TOLERANCE_MS: int = 10_000
 
 
-class SnowflakeNodeManager:
+class SnowflakeNodeManager(metaclass=Singleton):
     """雪花算法节点管理器，负责从 Redis 分配和管理节点 ID"""
 
     def __init__(self) -> None:

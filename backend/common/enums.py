@@ -29,6 +29,13 @@ class StrEnum(_EnumBase, str, Enum):
     """字符串枚举基类"""
 
 
+class StatusType(IntEnum):
+    """状态类型"""
+
+    disable = 0
+    enable = 1
+
+
 class DataBaseType(StrEnum):
     """数据库类型"""
 

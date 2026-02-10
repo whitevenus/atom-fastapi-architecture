@@ -18,7 +18,7 @@ class InterceptHandler(logging.Handler):
     """
     日志拦截处理器，用于将标准库的日志重定向到 loguru
 
-    参考：https://loguru.readthedocs.io/en/stable/overview.html#entirely-compatible-with-standard-logging
+    参考: https://loguru.readthedocs.io/en/stable/overview.html#entirely-compatible-with-standard-logging
     """
 
     def emit(self, record: logging.LogRecord) -> None:
@@ -52,7 +52,7 @@ def default_formatter(record: logging.LogRecord) -> str:
 def request_id_filter(record: logging.LogRecord) -> logging.LogRecord:
     """请求 ID 过滤器"""
     rid = get_request_trace_id()
-    record['request_id'] = rid[: settings.TRACE_ID_LOG_LENGTH]
+    record['request_id'] = rid[:settings.TRACE_ID_LOG_LENGTH]
     return record
 
 
@@ -79,7 +79,7 @@ def setup_logging() -> None:
             logging.getLogger(name).propagate = True
 
         # Debug log handlers
-        logging.debug(f'{logging.getLogger(name)}, {logging.getLogger(name).propagate}')
+        # logging.debug(f'{logging.getLogger(name)}, {logging.getLogger(name).propagate}')
 
     # 移除 loguru 默认处理器
     logger.remove()

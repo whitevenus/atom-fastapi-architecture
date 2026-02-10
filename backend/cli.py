@@ -3,7 +3,6 @@ import os
 import sys
 from dataclasses import dataclass
 from typing import Annotated
-import asyncio
 import cappa
 from cappa.output import error_format
 import uvicorn
@@ -94,4 +93,4 @@ class AtomCli:
 
 def main() -> None:
     output = cappa.Output(error_format=f'{error_format}\n{output_help}')
-    asyncio.run(cappa.invoke_async(AtomCli, version=__version__, output=output))
+    cappa.invoke(AtomCli, version=__version__, output=output)

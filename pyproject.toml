@@ -22,6 +22,14 @@ dependencies = [
     "redis>=7.1.0",
     "opentelemetry-sdk>=1.39.1",
     "starlette-context>=0.4.0",
+    "fastapi-limiter>=0.1.6",
+    "sqlalchemy-crud-plus>=1.13.1",
+    "fastapi-pagination>=0.15.10",
+    "prometheus-client>=0.24.1",
+    "msgspec>=0.20.0",
+    "httpx>=0.28.1",
+    "user-agents>=2.2.0",
+    "ip2loc>=1.0.0",
 ]
 
 [dependency-groups]

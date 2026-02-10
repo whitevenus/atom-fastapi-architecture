@@ -1,7 +1,9 @@
-"""全局配置（参照 FBA core/conf，精简版）"""
+"""全局配置"""
 from functools import lru_cache
-from typing import Literal
+from re import Pattern
+from typing import Any, Literal
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.core.path_conf import ENV_EXAMPLE_FILE_PATH, ENV_FILE_PATH
@@ -26,6 +28,7 @@ class Settings(BaseSettings):
     FASTAPI_DOCS_URL: str = "/docs"
     FASTAPI_REDOC_URL: str = "/redoc"
     FASTAPI_OPENAPI_URL: str | None = "/openapi.json"
+    FASTAPI_STATIC_FILES: bool = True
     
     # 时间配置
     DATETIME_TIMEZONE: str = 'Asia/Shanghai'
@@ -63,10 +66,25 @@ class Settings(BaseSettings):
     SNOWFLAKE_HEARTBEAT_INTERVAL_SECONDS: int = 30
     SNOWFLAKE_NODE_TTL_SECONDS: int = 60
     
+    # .env Token
+    TOKEN_SECRET_KEY: str  # 密钥 secrets.token_urlsafe(32)
 
-
+    # Token
+    TOKEN_REQUEST_PATH_EXCLUDE: list[str] = [  # JWT / RBAC 路由白名单
+        f'{FASTAPI_API_V1_PATH}/auth/login',
+    ]
+    TOKEN_REQUEST_PATH_EXCLUDE_PATTERN: list[Pattern[str]] = [  # JWT / RBAC 路由白名单（正则）
+        rf'^{FASTAPI_API_V1_PATH}/monitors/(redis|server)$',
+    ]
+    
     # CORS（与前端联调）
-    CORS_ORIGINS: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    CORS_ORIGINS: list[str] = ["*"]
+    
+    
+    # IP 定位配置
+    IP_LOCATION_PARSE: Literal['online', 'offline', 'false'] = 'offline'
+    IP_LOCATION_REDIS_PREFIX: str = 'atom:ip:location'
+    IP_LOCATION_EXPIRE_SECONDS: int = 60 * 60 * 24  # 1 天
     
     # Trace ID
     TRACE_ID_REQUEST_HEADER_KEY: str = 'X-Request-ID'
@@ -79,7 +97,7 @@ class Settings(BaseSettings):
     )
 
     # 日志（控制台）
-    LOG_STD_LEVEL: str = 'INFO'
+    LOG_STD_LEVEL: str = 'DEBUG'
 
     # 日志（文件）
     LOG_FILE_ACCESS_LEVEL: str = 'INFO'
@@ -89,6 +107,46 @@ class Settings(BaseSettings):
     
     # I18n 配置
     I18N_DEFAULT_LANGUAGE: str = 'zh-CN'
+    
+    # Grafana
+    GRAFANA_METRICS: bool = False
+    GRAFANA_APP_NAME: str = 'atom_server'
+    GRAFANA_OTLP_GRPC_ENDPOINT: str = 'atom_alloy:4317'
+    
+    # 请求限制配置
+    REQUEST_LIMITER_REDIS_PREFIX: str = 'atom:limiter'
+    
+    # 操作日志
+    OPERA_LOG_PATH_EXCLUDE: list[str] = [
+        '/favicon.ico',
+        '/docs',
+        '/redoc',
+        '/openapi',
+        f'{FASTAPI_API_V1_PATH}/auth/login/swagger'
+    ]
+    OPERA_LOG_REDACT_KEYS: list[str] = [
+        'password',
+        'old_password',
+        'new_password',
+        'confirm_password',
+    ]
+    OPERA_LOG_QUEUE_BATCH_CONSUME_SIZE: int = 100
+    OPERA_LOG_QUEUE_TIMEOUT: int = 60  # 1 分钟
+    
+    
+    @model_validator(mode='before')
+    @classmethod
+    def check_env(cls, values: Any) -> Any:
+        """检查环境变量"""
+        if values.get('ENVIRONMENT') == 'prod':
+            # FastAPI
+            values['FASTAPI_OPENAPI_URL'] = None
+            values['FASTAPI_STATIC_FILES'] = False
+
+            # task
+            # values['CELERY_BROKER'] = 'rabbitmq'
+
+        return values
 
 
 @lru_cache

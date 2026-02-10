@@ -4,7 +4,7 @@ from typing import Annotated
 
 from backend.common.enums import DataBaseType, PrimaryKeyType
 from backend.core.conf import settings
-from sqlalchemy import BigInteger, DateTime, Text, TypeDecorator, func
+from sqlalchemy import BigInteger, DateTime, Text, TypeDecorator
 from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.ext.asyncio import AsyncAttrs
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, declared_attr, mapped_column
@@ -106,26 +106,36 @@ class DateTimeMixin(MappedAsDataclass):
     )
 
 class MappedBase(AsyncAttrs, DeclarativeBase):
-    """声明式基类"""
+    """
+    声明式基类, 作为所有基类或数据模型类的父类而存在
+
+    `AsyncAttrs <https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html#sqlalchemy.ext.asyncio.AsyncAttrs>`__
+
+    `DeclarativeBase <https://docs.sqlalchemy.org/en/20/orm/declarative_config.html>`__
+
+    `mapped_column() <https://docs.sqlalchemy.org/en/20/orm/mapping_api.html#sqlalchemy.orm.mapped_column>`__
+    """
 
     @declared_attr.directive
     def __tablename__(self) -> str:
+        """生成表名"""
         return self.__name__.lower()
 
     @declared_attr.directive
     def __table_args__(self) -> dict:
-        return {"comment": self.__doc__ or ""}
+        """表配置"""
+        return {'comment': self.__doc__ or ''}
 
+class DataClassBase(MappedAsDataclass, MappedBase):
+    """
+    声明性数据类基类, 带有数据类集成, 允许使用更高级配置, 但你必须注意它的一些特性, 尤其是和 DeclarativeBase 一起使用时
 
-class Base(MappedBase):
-    """带创建/更新时间的基类"""
+    `MappedAsDataclass <https://docs.sqlalchemy.org/en/20/orm/dataclasses.html#orm-declarative-native-dataclasses>`__
+    """
 
     __abstract__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, comment="主键")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), comment="创建时间"
-    )
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), onupdate=func.now(), comment="更新时间"
-    )
+class Base(DataClassBase, DateTimeMixin):
+    """带创建/更新时间的基类, 作为所有基类或数据模型类的父类而存在"""
+
+    __abstract__ = True
